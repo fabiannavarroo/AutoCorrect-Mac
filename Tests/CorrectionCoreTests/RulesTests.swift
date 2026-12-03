@@ -1,5 +1,15 @@
+import Foundation
+#if canImport(XCTest)
 import XCTest
-@testable import CorrectionCore
+import CorrectionCore
+#else
+typealias XCTestCase = NSObject
+private func XCTAssertEqual<T: Equatable>(_ a: T, _ b: T) { precondition(a == b) }
+private func XCTAssertNil<T>(_ value: T?) { precondition(value == nil) }
+@main enum LocalTests {
+    static func main() throws { try RulesTests().testRules(); print("Pruebas del motor superadas") }
+}
+#endif
 
 final class RulesTests: XCTestCase {
     func testRules() throws {
