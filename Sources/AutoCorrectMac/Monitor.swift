@@ -103,6 +103,12 @@ final class Monitor: ObservableObject {
         }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
         focus()
+        for delay in [0.4, 1.0, 2.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.observer === created, self.field == nil else { return }
+                self.focus()
+            }
+        }
     }
 
     private func watch(_ element: AXUIElement, _ name: String) -> Bool {
@@ -138,7 +144,19 @@ final class Monitor: ObservableObject {
         status = "Esperando un editor compatible"
         guard let app, let raw = attribute(app, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return }
         let next = raw as! AXUIElement
-        guard safe(next), let range = selection(next), watch(next, kAXSelectedTextChangedNotification) else { return }
+        guard safe(next) else { return }
+        // Web editors can acknowledge selection writes without applying the replacement.
+        // Leave their selection untouched until an end-to-end editing path is verified.
+        var ancestor = next
+        var reachedWindow = false
+        for _ in 0..<32 {
+            guard let raw = attribute(ancestor, kAXParentAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { break }
+            ancestor = raw as! AXUIElement
+            let role = attribute(ancestor, kAXRoleAttribute) as? String
+            if role == "AXWebArea" { status = "Editor web pendiente de compatibilidad"; return }
+            if role == kAXWindowRole { reachedWindow = true; break }
+        }
+        guard reachedWindow, let range = selection(next), watch(next, kAXSelectedTextChangedNotification) else { return }
         _ = watch(next, kAXValueChangedNotification)
         field = next
         reset(range.length == 0 ? range.location : -1)
