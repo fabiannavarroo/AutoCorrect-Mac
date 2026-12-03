@@ -16,7 +16,7 @@ public struct Rules: Codable {
     private static let spellingMap = ["tambien":"también", "despues":"después", "ademas":"además",
         "facil":"fácil", "dificil":"difícil", "ortografia":"ortografía", "correccion":"corrección",
         "camion":"camión", "cancion":"canción", "español":"español", "grasias":"gracias",
-        "entonses":"entonces", "nesesito":"necesito", "holaa":"hola"]
+        "entonses":"entonces", "nesesito":"necesito", "holaa":"hola", "funcioan":"funciona", "hehco":"hecho"]
     private static let splitMap = ["porfavor":"por favor", "sinembargo":"sin embargo", "derepente":"de repente"]
 
     public func replacement(_ word: String, sentenceStart: Bool, valid: (String) -> Bool) -> String? {

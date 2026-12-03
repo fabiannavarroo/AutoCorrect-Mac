@@ -18,6 +18,8 @@ final class RulesTests: XCTestCase {
             rules.replacement(word, sentenceStart: start) { _ in true }
         }
         XCTAssertEqual(fix("tambien"), "también")
+        XCTAssertEqual(fix("funcioan"), "funciona")
+        XCTAssertEqual(fix("hehco"), "hecho")
         XCTAssertEqual(fix("porfavor"), "por favor")
         XCTAssertEqual(fix("tb", start: true), "También")
         XCTAssertNil(fix("si"))
