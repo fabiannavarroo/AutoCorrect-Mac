@@ -30,7 +30,7 @@ General permite activar cada función por separado. El menú incluye una pausa g
 
 La aplicación observa el foco y los cambios de selección y valor. Verifica la aplicación activa, el rol, el subrol, la entrada segura del sistema y la capacidad del editor para modificar texto seleccionado. Trabaja con rangos acotados del campo enfocado. Los controles seguros, los roles desconocidos y los editores incompatibles quedan fuera del procesamiento.
 
-Los reemplazos utilizan Accesibilidad. La aplicación prescinde del portapapeles, de eventos sintéticos y de permisos de monitorización del teclado. El texto de la última sustitución se conserva temporalmente en memoria para deshacer. El proyecto carece de historial, telemetría y servicios de red. La identificación de campos protegidos depende de los metadatos de accesibilidad del editor.
+En editores nativos con escritura AX, la aplicación reemplaza la selección mediante Accesibilidad. Para áreas web y controles que solo permiten seleccionar un rango, verifica el foco y el contenido del rango y envía el texto corregido al proceso de destino. Este método admite espacio y puntuación, sin enviar saltos de línea ni usar el portapapeles. El texto de la última sustitución se conserva temporalmente en memoria para deshacer. El proyecto carece de historial, telemetría y servicios de red. La identificación de campos protegidos depende de los metadatos de accesibilidad del editor.
 
 ## Desarrollo
 
@@ -48,6 +48,6 @@ El script produce la aplicación y el ZIP arm64 en `dist/`. GitHub Actions ejecu
 
 En un Mac M2 con 8 GB se comprobó el motor AX sobre un NSTextView real con texto de prueba, el restablecimiento de «tb» al deshacer y la suspensión al enfocar un NSSecureTextField. La prueba de integración ejecutó el monitor desde un proceso autorizado. La aplicación descargada necesita su propio permiso de Accesibilidad.
 
-En Brave y Google Chrome for Testing, un área de texto de una página local con perfil temporal no completó la corrección de forma fiable. La beta omite los editores dentro de un área web para preservar el texto y su selección. ChatGPT, Discord y WhatsApp quedan pendientes de validación en sus editores de mensajes. Chrome de distribución normal queda pendiente de prueba. El consumo sostenido de batería y la latencia bajo carga aún no se han medido.
+En la beta 2 se probó la corrección de «funcioan hehco» en borradores reales de WhatsApp, de la aplicación instalada bajo el nombre ChatGPT (identificador com.openai.codex) y de chatgpt.com en Brave. Se retiró el texto de prueba sin enviar mensajes. Discord y Chrome de distribución normal quedan pendientes de validación. Cada editor debe exponer un campo accesible, la selección y rangos de texto. Tras instalar una actualización con firma ad hoc, puede ser necesario volver a conceder Accesibilidad. El consumo sostenido de batería y la latencia bajo carga aún no se han medido.
 
 Distribuido bajo la [licencia MIT](LICENSE).
