@@ -39,6 +39,7 @@ final class Monitor: ObservableObject {
     private var observer: AXObserver?
     private var app: AXUIElement?
     private var field: AXUIElement?
+    private var useTyping = false
     private var count: Int?
     private var cursor = -1
     private var start = -1
@@ -57,6 +58,11 @@ final class Monitor: ObservableObject {
 
     private func reset(_ position: Int = -1) {
         count = field.flatMap { attribute($0, kAXNumberOfCharactersAttribute) as? Int }
+        // Chromium represents an empty contenteditable with a single line break.
+        if position == 0, count == 1, useTyping, let field, safe(field),
+           let placeholder = slice(field, 0, 1), placeholder == "\n" {
+            count = 0
+        }
         cursor = position
         start = position
         sentence = position == 0
@@ -130,7 +136,7 @@ final class Monitor: ObservableObject {
         let protection = AXUIElementCopyAttributeValue(field, "AXProtectedContent" as CFString, &protected)
         guard protection == .attributeUnsupported || (protection == .noValue && role == kAXTextAreaRole) || (protection == .success && protected as? Bool == false) else { return false }
         var editable = DarwinBoolean(false)
-        return AXUIElementIsAttributeSettable(field, kAXSelectedTextAttribute as CFString, &editable) == .success && editable.boolValue
+        return AXUIElementIsAttributeSettable(field, kAXSelectedTextRangeAttribute as CFString, &editable) == .success && editable.boolValue
     }
 
     private func focus() {
@@ -145,15 +151,18 @@ final class Monitor: ObservableObject {
         guard let app, let raw = attribute(app, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return }
         let next = raw as! AXUIElement
         guard safe(next) else { return }
-        // Web editors can acknowledge selection writes without applying the replacement.
-        // Leave their selection untouched until an end-to-end editing path is verified.
+        var writable = DarwinBoolean(false)
+        useTyping = AXUIElementIsAttributeSettable(next, kAXSelectedTextAttribute as CFString, &writable) != .success || !writable.boolValue
         var ancestor = next
         var reachedWindow = false
-        for _ in 0..<32 {
+        for _ in 0..<128 {
             guard let raw = attribute(ancestor, kAXParentAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { break }
             ancestor = raw as! AXUIElement
             let role = attribute(ancestor, kAXRoleAttribute) as? String
-            if role == "AXWebArea" { status = "Editor web pendiente de compatibilidad"; return }
+            if role == "AXWebArea" {
+                guard attribute(next, kAXRoleAttribute) as? String == kAXTextAreaRole else { return }
+                useTyping = true
+            }
             if role == kAXWindowRole { reachedWindow = true; break }
         }
         guard reachedWindow, let range = selection(next), watch(next, kAXSelectedTextChangedNotification) else { return }
@@ -206,6 +215,46 @@ final class Monitor: ObservableObject {
               slice(field, location, old.utf16.count) == old else { return false }
         func select(_ index: Int, _ length: Int) -> Bool {
             AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, rangeValue(index, length)) == .success
+        }
+        if useTyping {
+            // Include the delimiter so the editor itself leaves the caret after it.
+            let tailLength = end - location - old.utf16.count
+            guard tailLength == 1, let tail = slice(field, end - 1, 1),
+                  let delimiter = tail.first, delimiter == " " || ".,;:!?…".contains(delimiter),
+                  !new.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains), new.utf16.count < 64 else { return false }
+            let length = old.utf16.count + 1
+            var pid: pid_t = 0
+            guard AXUIElementGetPid(field, &pid) == .success,
+                  let down = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),
+                  let up = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false),
+                  select(location, length) else { return false }
+            func matches(_ index: Int, _ size: Int) -> Bool {
+                guard let range = selection(field) else { return false }
+                return range.location == index && range.length == size
+            }
+            for _ in 0..<8 where !matches(location, length) { Thread.sleep(forTimeInterval: 0.003) }
+            guard safe(field), matches(location, length), slice(field, location, length) == old + tail else {
+                if safe(field), matches(location, length) { _ = select(end, 0) }
+                reset()
+                return false
+            }
+            let units = Array((new + tail).utf16)
+            for event in [down, up] {
+                event.flags = []
+                event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+                event.postToPid(pid)
+            }
+            let next = location + units.count
+            for _ in 0..<12 where !matches(next, 0) { Thread.sleep(forTimeInterval: 0.003) }
+            guard safe(field), matches(next, 0), slice(field, location, units.count) == new + tail else {
+                if safe(field), matches(location, length), slice(field, location, length) == old + tail { _ = select(end, 0) }
+                reset()
+                return false
+            }
+            cursor = next
+            start = next
+            count = attribute(field, kAXNumberOfCharactersAttribute) as? Int
+            return true
         }
         guard select(location, old.utf16.count) else { return false }
         guard safe(field), let selected = selection(field), selected.location == location, selected.length == old.utf16.count,
