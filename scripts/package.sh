@@ -23,4 +23,4 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
-ditto -c -k --keepParent "$app" "dist/AutoCorrect-Mac-$version-arm64.zip"
+ditto --noextattr --norsrc -c -k --keepParent "$app" "dist/AutoCorrect-Mac-$version-arm64.zip"

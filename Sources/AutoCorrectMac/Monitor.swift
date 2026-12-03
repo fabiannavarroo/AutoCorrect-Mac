@@ -65,7 +65,9 @@ final class Monitor: ObservableObject {
         canUndo = false
     }
 
-    func attach() {
+    func attach() { attach(retries: 3) }
+
+    private func attach(retries: Int) {
         if let observer { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes) }
         observer = nil
         app = nil
@@ -89,7 +91,16 @@ final class Monitor: ObservableObject {
         }, &created) == .success, let created else { status = "Sin acceso al editor"; return }
         observer = created
         app = target
-        guard watch(target, kAXFocusedUIElementChangedNotification) else { status = "Foco no observable"; return }
+        guard watch(target, kAXFocusedUIElementChangedNotification) else {
+            status = "Foco no observable"
+            if retries > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                    guard let self, self.observer === created else { return }
+                    self.attach(retries: retries - 1)
+                }
+            }
+            return
+        }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
         focus()
     }
@@ -111,19 +122,24 @@ final class Monitor: ObservableObject {
         guard result == .attributeUnsupported || result == .noValue || (result == .success && sub as? String == "AXStandardTextField") else { return false }
         var protected: CFTypeRef?
         let protection = AXUIElementCopyAttributeValue(field, "AXProtectedContent" as CFString, &protected)
-        guard protection == .attributeUnsupported || (protection == .success && protected as? Bool == false) else { return false }
+        guard protection == .attributeUnsupported || (protection == .noValue && role == kAXTextAreaRole) || (protection == .success && protected as? Bool == false) else { return false }
         var editable = DarwinBoolean(false)
         return AXUIElementIsAttributeSettable(field, kAXSelectedTextAttribute as CFString, &editable) == .success && editable.boolValue
     }
 
     private func focus() {
-        if let field, let observer { AXObserverRemoveNotification(observer, field, kAXSelectedTextChangedNotification as CFString) }
+        if let field, let observer {
+            for name in [kAXSelectedTextChangedNotification, kAXValueChangedNotification] {
+                AXObserverRemoveNotification(observer, field, name as CFString)
+            }
+        }
         field = nil
         reset()
         status = "Esperando un editor compatible"
         guard let app, let raw = attribute(app, kAXFocusedUIElementAttribute), CFGetTypeID(raw) == AXUIElementGetTypeID() else { return }
         let next = raw as! AXUIElement
         guard safe(next), let range = selection(next), watch(next, kAXSelectedTextChangedNotification) else { return }
+        _ = watch(next, kAXValueChangedNotification)
         field = next
         reset(range.length == 0 ? range.location : -1)
         status = "Activo en el editor"
@@ -134,20 +150,30 @@ final class Monitor: ObservableObject {
         let end = range.location
         let currentCount = attribute(field, kAXNumberOfCharactersAttribute) as? Int
         if end == cursor && currentCount == count { return }
-        guard let count, currentCount == count + 1, cursor >= 0, end == cursor + 1, let character = slice(field, cursor, 1)?.first else { reset(end); return }
+        let added = end - cursor
+        guard let count, cursor >= 0, (1...32).contains(added), currentCount == count + added,
+              let inserted = slice(field, cursor, added), inserted.utf16.count == added else { reset(end); return }
+        var position = cursor
+        var completed: (location: Int, length: Int, capitalize: Bool)?
+        for character in inserted {
+            let width = String(character).utf16.count
+            if (character.isWhitespace || ".,;:!?…".contains(character)), position > start {
+                completed = (start, position - start, sentence)
+            }
+            position += width
+            if character.isLetter {
+                afterStop = false
+            } else {
+                afterStop = ".!?…\n".contains(character) || (character.isWhitespace && afterStop)
+                sentence = afterStop
+                start = position
+            }
+        }
         self.count = currentCount
         cursor = end
         last = nil
         canUndo = false
-        if character.isLetter { afterStop = false; return }
-        let length = end - 1 - start
-        let location = start
-        let capitalize = sentence
-        let boundary = character.isWhitespace || ".,;:!?…".contains(character)
-        afterStop = ".!?…\n".contains(character) || (character.isWhitespace && afterStop)
-        sentence = afterStop
-        start = end
-        guard boundary, length > 0, length <= 64,
+        guard let (location, length, capitalize) = completed, length <= 64,
               let word = slice(field, location, length),
               location == 0 || slice(field, location - 1, 1)?.first.map({ $0.isWhitespace || "¿¡(«\"".contains($0) }) == true,
               let new = rules.replacement(word, sentenceStart: capitalize, valid: { candidate in
@@ -174,7 +200,7 @@ final class Monitor: ObservableObject {
         guard select(next, 0) else { reset(); return false }
         count = attribute(field, kAXNumberOfCharactersAttribute) as? Int
         cursor = next
-        start = next
+        start += new.utf16.count - old.utf16.count
         return true
     }
 
