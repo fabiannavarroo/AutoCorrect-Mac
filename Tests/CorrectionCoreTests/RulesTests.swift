@@ -19,6 +19,10 @@ final class RulesTests: XCTestCase {
         }
         XCTAssertEqual(fix("tambien"), "también")
         XCTAssertEqual(fix("funcioan"), "funciona")
+        XCTAssertEqual(fix("q"), "que")
+        XCTAssertEqual(fix("ocmenta"), "comenta")
+        XCTAssertEqual(fix("corriege"), "corrige")
+        XCTAssertNil(fix("mierada"))
         XCTAssertEqual(fix("hehco"), "hecho")
         XCTAssertEqual(fix("porfavor"), "por favor")
         XCTAssertEqual(fix("tb", start: true), "También")

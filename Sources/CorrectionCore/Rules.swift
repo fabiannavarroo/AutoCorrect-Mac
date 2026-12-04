@@ -7,7 +7,7 @@ public struct Rules: Codable {
     public var expansion = true
     public var capitals = true
     public var undo = true
-    public var abbreviations = ["pq": "porque", "tb": "también"]
+    public var abbreviations = ["pq": "porque", "tb": "también", "q": "que"]
     public var dictionary = Set<String>()
     public var excluded = Set(["com.apple.Terminal", "com.googlecode.iterm2", "com.microsoft.VSCode", "com.apple.dt.Xcode", "com.valvesoftware.steam"])
     public init() {}
@@ -16,7 +16,8 @@ public struct Rules: Codable {
     private static let spellingMap = ["tambien":"también", "despues":"después", "ademas":"además",
         "facil":"fácil", "dificil":"difícil", "ortografia":"ortografía", "correccion":"corrección",
         "camion":"camión", "cancion":"canción", "español":"español", "grasias":"gracias",
-        "entonses":"entonces", "nesesito":"necesito", "holaa":"hola", "funcioan":"funciona", "hehco":"hecho"]
+        "entonses":"entonces", "nesesito":"necesito", "holaa":"hola", "funcioan":"funciona", "hehco":"hecho",
+        "ocmenta":"comenta", "corriege":"corrige"]
     private static let splitMap = ["porfavor":"por favor", "sinembargo":"sin embargo", "derepente":"de repente"]
 
     public func replacement(_ word: String, sentenceStart: Bool, valid: (String) -> Bool) -> String? {
