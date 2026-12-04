@@ -14,6 +14,16 @@ private func XCTAssertNil<T>(_ value: T?) { precondition(value == nil) }
 final class RulesTests: XCTestCase {
     func testRules() throws {
         var rules = Rules()
+        XCTAssertEqual(rules.needsAuxiliary(prefix: "Me as ", participle: "hecho"), true)
+        XCTAssertEqual(rules.needsAuxiliary(prefix: "si me as ", participle: "llamado"), true)
+        XCTAssertEqual(rules.needsAuxiliary(prefix: "un as ", participle: "dorado"), false)
+        XCTAssertEqual(rules.needsAuxiliary(prefix: "dime as ", participle: "dicho"), false)
+        XCTAssertEqual(rules.needsAuxiliary(prefix: "me as ", participle: "de"), false)
+        rules.context = false
+        XCTAssertEqual(rules.needsAuxiliary(prefix: "me as ", participle: "visto"), false)
+        rules.context = true
+        XCTAssertEqual(rules.transposition("prubeas", guesses: ["pruebas", "prueba"]), "pruebas")
+        XCTAssertNil(rules.transposition("abcd", guesses: ["bacd", "abdc"]))
         func fix(_ word: String, start: Bool = false) -> String? {
             rules.replacement(word, sentenceStart: start) { _ in true }
         }

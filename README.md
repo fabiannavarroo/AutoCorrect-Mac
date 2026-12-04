@@ -11,6 +11,8 @@ Autocorrector local de español para la barra de menús de macOS. Actúa sobre e
 3. Abre **Ajustes…** desde el icono de la barra de menús y pulsa **Revisar permiso de Accesibilidad**. Autoriza la aplicación en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad. Vuelve al editor. Si macOS lo solicita, cierra y abre de nuevo AutoCorrect Mac.
 4. En un documento vacío escribe letra a letra `tb porfavor tambien si `, con el espacio final. El resultado esperado es `También por favor también si `.
 
+La beta 3 reconoce **pronombre + as + participio** al cerrar la última palabra, por ejemplo «me as hecho» o «te as quedado». General incluye un interruptor para esta regla. Para letras intercambiadas, el motor consulta las sugerencias del diccionario local y exige una única coincidencia por transposición adyacente. El alcance gramatical se limita al patrón descrito.
+
 ## Qué corrige
 
 | Función | Comportamiento |

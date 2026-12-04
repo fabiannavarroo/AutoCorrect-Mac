@@ -28,6 +28,7 @@ struct Preferences: View {
             Form {
                 Section("Al escribir") {
                     Toggle("Ortografía y tildes", isOn: $monitor.rules.spelling)
+                    Toggle("Gramática por contexto", isOn: $monitor.rules.context)
                     Toggle("Separar palabras unidas", isOn: $monitor.rules.splitting)
                     Toggle("Expandir abreviaturas", isOn: $monitor.rules.expansion)
                     Toggle("Mayúsculas al empezar una frase", isOn: $monitor.rules.capitals)

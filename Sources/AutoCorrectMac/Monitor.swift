@@ -42,6 +42,7 @@ final class Monitor: ObservableObject {
     private var useTyping = false
     private var count: Int?
     private var cursor = -1
+    private var contextFloor = 0
     private var start = -1
     private var sentence = false
     private var afterStop = false
@@ -63,6 +64,7 @@ final class Monitor: ObservableObject {
            let placeholder = slice(field, 0, 1), placeholder == "\n" {
             count = 0
         }
+        contextFloor = max(0, position)
         cursor = position
         start = position
         sentence = position == 0
@@ -202,12 +204,28 @@ final class Monitor: ObservableObject {
         canUndo = false
         guard let (location, length, capitalize) = completed, length <= 64,
               let word = slice(field, location, length),
-              location == 0 || slice(field, location - 1, 1)?.first.map({ $0.isWhitespace || "¿¡(«\"".contains($0) }) == true,
-              let new = rules.replacement(word, sentenceStart: capitalize, valid: { candidate in
-                  self.spell.checkSpelling(of: candidate, startingAt: 0, language: "es", wrap: false,
-                      inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
-              }), replace(field, location, word, new, end) else { return }
-        if rules.undo { last = (location, word, new, cursor); canUndo = true }
+              location == 0 || slice(field, location - 1, 1)?.first.map({ $0.isWhitespace || "¿¡(«\"".contains($0) }) == true else { return }
+        func valid(_ word: String) -> Bool {
+            spell.checkSpelling(of: word, startingAt: 0, language: "es", wrap: false,
+                                inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
+        }
+        let correction = rules.replacement(word, sentenceStart: capitalize, guesses: { key in
+            self.spell.guesses(forWordRange: NSRange(location: 0, length: key.utf16.count),
+                               in: key, language: "es", inSpellDocumentWithTag: 0) ?? []
+        }, valid: valid)
+        var old = word
+        var new = correction ?? word
+        var index = location
+        let prefixLength = min(12, location - contextFloor)
+        if rules.context, prefixLength >= 6, let prefix = slice(field, location - prefixLength, prefixLength),
+           rules.needsAuxiliary(prefix: prefix, participle: new), valid(new),
+           prefix.hasSuffix(" as ") {
+            index -= 3
+            old = "as " + word
+            new = "has " + new
+        }
+        guard new != old, replace(field, index, old, new, end) else { return }
+        if rules.undo { last = (index, old, new, cursor); canUndo = true }
     }
 
     private func replace(_ field: AXUIElement, _ location: Int, _ old: String, _ new: String, _ end: Int) -> Bool {
